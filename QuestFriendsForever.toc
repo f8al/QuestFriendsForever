@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Quest Friends Forever
+## Notes: Compare party progress and plan your next adventure with Polestar.
+## Version: 0.1.0
+## Dependencies: Polestar
+## SavedVariablesPerCharacter: QFFSaved
+Planner.lua
+Sync.lua
+Panel.lua
