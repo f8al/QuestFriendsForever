@@ -37,7 +37,7 @@ function UnitExists(s) return s=="party1" end
 IsInRaid,InCombatLockdown=noop,noop
 GetTime,time=os.time,os.time
 UISpecialFrames,SlashCmdList={},{}
-for _,file in ipairs({"Providers","Planner","Sync","Panel"}) do
+for _,file in ipairs({"Providers","Planner","Gear","Sync","Panel"}) do
     assert(loadfile(file..".lua"))("QuestFriendsForever",Q)
 end
 events.OnEvent(nil,"PLAYER_LOGIN")
@@ -89,7 +89,7 @@ C_QuestLog.GetQuestObjectives=function() return {{numRequired=5,numFulfilled=4}}
 local other={}
 local saved=Polestar
 Polestar=nil
-for _,file in ipairs({"Providers","Planner","Sync","Panel"}) do
+for _,file in ipairs({"Providers","Planner","Gear","Sync","Panel"}) do
     assert(loadfile(file..".lua"))("QFF",other)
 end
 assert(not other.scan())
@@ -112,3 +112,28 @@ assert(Q.scan() and Q.source.name=="Questie")
 Q.switch("auto")
 assert(Q.scan() and Q.source.name=="Polestar")
 print("PASS: Questie readiness, Questie only client, eligibility, mixed party, counts, switching")
+
+local ranked=Q.gear.rank({
+    {name="One",items={[1]="A",[2]="B",[3]="C"}},
+    {name="Both",items={[4]="D",[5]="E"}},
+    {name="Contested",items={[4]="D",[6]="F"}}
+},{Me={[1]="A",[2]="A",[3]="A",[4]="A",[6]="A"},Friend={[5]="P",[6]="A"}})
+assert(ranked[1].name=="Both" and ranked[2].contested==1 and ranked[3].people==1)
+local g=other.gear
+Polestar.Dungeons={Load=function() return true end,List=function() return {{key="run",name="Caverns"}} end,
+    Bosses=function() return {{name="Boss",loot={10,20}}} end}
+Polestar.Gear={CanScore=function() return true end,CompareToEquipped=function() return {minLevel=1} end,
+    IsUpgrade=function(link) return link=="item:10" end,FillsEmptySlot=function() return false end}
+Polestar.Compat.GetItemName=tostring
+SlashCmdList.QUESTFRIENDSFOREVER("want 20")
+assert(g.queue[1]:match("A10P10$"))
+Q.gear.receive("Friend",g.queue[1])
+assert(Q.gear.peers.Friend[10]=="A" and Q.gear.peers.Friend[20]=="P")
+g.receive("Friend","G3:2:2:P3")
+assert(not g.peers.Friend)
+g.receive("Friend","G3:1:2:A1")
+assert(g.peers.Friend[4]=="P")
+UnitExists=noop
+events.OnEvent(nil,"GROUP_ROSTER_UPDATE")
+assert(not g.active and not next(g.peers))
+print("PASS: Gear ranking, loot competition, wishlist, scoring, packet assembly and roster reset")

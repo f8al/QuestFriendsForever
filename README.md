@@ -1,6 +1,6 @@
 # Quest Friends Forever
 
-QFF 0.2.0 is a party planner for WoW Forever, interface 16001.
+QFF 0.3.0 is a party planner for WoW Forever, interface 16001.
 
 ## Installation
 
@@ -12,7 +12,7 @@ Each player needs QFF and either Polestar with QuestDB enabled or Questie with i
 
 Questie uses its own eligibility rules and quest area IDs. Dungeon tags are grouped by the recorded area, which may be the pickup zone. Different databases may rank the same party differently. Questie setup reference: https://github.com/Questie/Questie
 
-Place the QuestFriendsForever folder directly under _forever_/Interface/AddOns. The toc and four runtime Lua files must be directly inside that folder. Restart WoW, form a normal party and type /qff. Use /qff sync to retry. Scroll inside the window for more results.
+Place the QuestFriendsForever folder directly under _forever_/Interface/AddOns. The toc and five runtime Lua files must be directly inside that folder. Restart WoW, form a normal party and type /qff. Use /qff sync to retry. Scroll inside the window for more results.
 
 ## How it works
 
@@ -25,3 +25,11 @@ Polestar pickup estimates omit grey quests, quests more than three levels above 
 ## Verification
 
 Run lua test.lua with Lua 5.1. The test uses simulated APIs. In Forever, compare two characters with one shared active quest and one different prerequisite. Check Party after a kill, turn in a quest and check Zones after the next scan. Leave the group and verify Solo. Use Sync after a lost message or reload.
+
+## Gear
+
+Click Gear to share upgrade and wishlist item IDs with the current party. Each participant must open Gear. Sharing resets when the roster changes. Closing the window keeps the last results available to that party. Reopen Gear after changing equipment. No equipped item list is sent.
+
+Rankings require Polestar Codex on the viewing client. Automatic upgrade detection requires Polestar gear scoring with Forever Leveling BiS. It considers bosses in dungeons with a minimum level up to three above your level and items usable at your level. Use /qff want 12345 to toggle an item ID on your saved wishlist and share it, including from Questie only clients.
+
+Partial results count only responding players. Dungeons with more interested players rank first, then more unique drops, then fewer contested items. This does not estimate drop rates, check access, or combine quest and loot scores.

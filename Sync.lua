@@ -19,6 +19,10 @@ local function roster()
     for key in pairs(units) do
         if not fresh[key] then peers[key],incoming[key]=nil,nil end
     end
+    if Q.gear then
+        for key in pairs(units) do if not fresh[key] then Q.gear.reset() break end end
+        for key in pairs(fresh) do if not units[key] then Q.gear.reset() break end end
+    end
     units=fresh
     Q.units=fresh
 end
@@ -76,6 +80,7 @@ local function receive(sender,msg)
         if C.SenderIsUnit(sender,unit) or C.SenderName(sender)==name then key=name break end
     end
     if not key then return end
+    if Q.gear and msg:sub(1,1)=="G" then Q.gear.receive(key,msg) return end
     local id,value=msg:match("^C(%d+):([%d/, ]*)$")
     if id then
         id=tonumber(id)
@@ -191,6 +196,8 @@ C_Timer.NewTicker(0.15,function()
     end
     if force and not worker and next(units) and #queue==0 then publish() end
     if #queue>0 then send(table.remove(queue,1))
+    elseif Q.gear and Q.gear.request then Q.gear.request=false send("G?")
+    elseif Q.gear and #Q.gear.queue>0 then send(table.remove(Q.gear.queue,1))
     elseif GetTime()>=nextCounts then
         local msg=progress()
         if msg then send(msg) else nextCounts=GetTime()+1 end

@@ -59,6 +59,11 @@ local function render()
     table.sort(missing)
     status:SetText(Q.status or (#missing>0 and "Waiting for QFF from "..table.concat(missing,", ")
         or (Q.source.name.."   /   "..#team.." players   /   "..tab.."   /   Scroll for more")))
+    if tab=="Gear" then
+        status:SetText("Dungeon gear   /   Ranked by players benefiting, then distinct items")
+        Q.gear.show(put,heading)
+        return draw()
+    end
     if Q.status then Q.changed=false return draw() end
     if tab=="Solo" and not next(Q.units) then
         for i=2,#team do heading(team[i].name.."   Last seen "..date("%b %d %H:%M",team[i].stamp)) end
@@ -131,8 +136,9 @@ local function button(text,x,y,w,action)
     b:SetText(text)
     b:SetScript("OnClick",action)
 end
-for i,name in ipairs({"Dashboard","Zones","Chains","Dungeons","Party","Solo"}) do
-    button(name,17+(i-1)*106,-35,103,function()
+for i,name in ipairs({"Dashboard","Zones","Chains","Dungeons","Party","Solo","Gear"}) do
+    button(name,13+(i-1)*92,-35,91,function()
+        if name=="Gear" then Q.gear.open() end
         tab,offset,plan=name,0,nil
         render()
     end)
@@ -145,6 +151,13 @@ button("Sync",560,-454,90,Q.refresh)
 label(250,-462,"GameFontNormalSmall",305):SetText("Pickup = estimated    /    ? = unknown or locked")
 SLASH_QUESTFRIENDSFOREVER1="/qff"
 SlashCmdList.QUESTFRIENDSFOREVER=function(arg)
+    local wanted=tonumber(arg:match("^want%s+(%d+)$"))
+    if wanted and wanted>0 and wanted<100000000 then
+        QFFWishlist=QFFWishlist or {}
+        if QFFWishlist[wanted] then QFFWishlist[wanted]=nil else QFFWishlist[wanted]=true end
+        tab,offset="Gear",0
+        Q.gear.open()
+    end
     if arg=="questie" or arg=="polestar" or arg=="auto" then
         catalog,plan=nil,nil
         Q.switch(arg)
@@ -152,4 +165,4 @@ SlashCmdList.QUESTFRIENDSFOREVER=function(arg)
     if arg=="sync"  then Q.refresh() end
     if f:IsShown() and arg=="" then f:Hide() else f:Show() plan=nil render() end
 end
-C_Timer.NewTicker(1,function() if Q.changed or tab=="Party" then render() end end)
+C_Timer.NewTicker(1,function() if Q.changed or tab=="Party" or tab=="Gear" then render() end end)
