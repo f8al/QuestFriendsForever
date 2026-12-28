@@ -31,6 +31,7 @@ f:EnableMouseWheel(true)
 f:SetScript("OnMouseWheel",function(_,delta) offset=offset-delta*3 draw() end)
 local catalog,plan
 local function index()
+    if Q.source.name=='Questie' then return {} end
     local d=P.Dungeons
     if not d or not d.Load() then return end
     local result={}
@@ -57,8 +58,8 @@ local function render()
     end
     table.sort(missing)
     status:SetText(Q.status or (#missing>0 and "Waiting for QFF from "..table.concat(missing,", ")
-        or (#team.." players   /   "..tab.."   /   Scroll for more")))
-    if Q.status then return draw() end
+        or (Q.source.name.."   /   "..#team.." players   /   "..tab.."   /   Scroll for more")))
+    if Q.status then Q.changed=false return draw() end
     if tab=="Solo" and not next(Q.units) then
         for i=2,#team do heading(team[i].name.."   Last seen "..date("%b %d %H:%M",team[i].stamp)) end
         put("Only quests already completed by everyone else. Branch choices may still matter.")
@@ -70,7 +71,7 @@ local function render()
         return draw()
     end
     if #missing>0 and tab~="Party" then
-        put("Waiting for the whole party before ranking. Both players need QFF and Polestar.")
+        put("Waiting for the whole party before ranking. Each player needs QFF and a quest provider.")
         return draw()
     end
     if not plan or Q.changed then
@@ -97,20 +98,21 @@ local function render()
         else put("No shared pickups or active quests found. Check Chains.") end
         if plan.Chains[1] then heading("Possible catch up") group(plan.Chains[1],1) end
     elseif tab=="Party" then
-        local logs={You=P.Party.ReadLog()}
-        for _,m in ipairs(P.Party.Members()) do logs[m.key]=m.quests end
+        local logs={You=Q.source.readLog()}
+        for _,m in ipairs(P and P.Party and P.Party.Members() or {}) do logs[m.key]=m.quests end
         for _,g in ipairs(plan.Party) do
             for _,r in ipairs(g.rows) do
                 heading(r.title)
                 for _,p in ipairs(team) do
                     if p.state[r.id]=="A" then
-                        local counts=logs[p.name] and logs[p.name][r.id]
+                        local data=Q.counts[p.name] or logs[p.name]
+                        local counts=data and data[r.id]
                         if type(counts)=="table" then
                             local out={}
                             for i,c in ipairs(counts) do out[i]=c[1].."/"..c[2] end
                             counts=table.concat(out,", ")
                         end
-                        put("   "..p.name.."    "..(counts or "Awaiting Polestar counts"))
+                        put("   "..p.name.."    "..(counts or "Active"))
                     end
                 end
             end
@@ -143,7 +145,11 @@ button("Sync",560,-454,90,Q.refresh)
 label(250,-462,"GameFontNormalSmall",305):SetText("Pickup = estimated    /    ? = unknown or locked")
 SLASH_QUESTFRIENDSFOREVER1="/qff"
 SlashCmdList.QUESTFRIENDSFOREVER=function(arg)
-    if arg=="sync" then Q.refresh() end
+    if arg=="questie" or arg=="polestar" or arg=="auto" then
+        catalog,plan=nil,nil
+        Q.switch(arg)
+    end
+    if arg=="sync"  then Q.refresh() end
     if f:IsShown() and arg=="" then f:Hide() else f:Show() plan=nil render() end
 end
 C_Timer.NewTicker(1,function() if Q.changed or tab=="Party" then render() end end)

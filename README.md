@@ -1,20 +1,26 @@
 # Quest Friends Forever
 
-QFF 0.1.0 is a party planner for WoW Forever, interface 16001.
+QFF 0.2.0 is a party planner for WoW Forever, interface 16001.
 
 ## Installation
 
-Each player needs Polestar with QuestDB enabled. Enable Polestar Codex for dungeon classification and Polestar party sharing for live objective counts. Developed against the installed Polestar 0.5.1 data pack. Its internal Lua interfaces may change.
+Each player needs QFF and either Polestar with QuestDB enabled or Questie with its matching QuestieDB package. Party members can choose different providers. Enable Polestar Codex for the Polestar dungeon catalog. Questie support is experimental and uses internal QuestieDB interfaces after Questie.API.isReady.
 
-Place the QuestFriendsForever folder directly under _forever_/Interface/AddOns. The toc and three runtime Lua files must be directly inside that folder. Restart WoW, form a normal party and type /qff. Use /qff sync to retry. Scroll inside the window for more results.
+* /qff auto selects Polestar when available, then Questie. This is the default.
+* /qff questie or /qff polestar selects a provider for this character.
+* /qff sync requests new party snapshots.
+
+Questie uses its own eligibility rules and quest area IDs. Dungeon tags are grouped by the recorded area, which may be the pickup zone. Different databases may rank the same party differently. Questie setup reference: https://github.com/Questie/Questie
+
+Place the QuestFriendsForever folder directly under _forever_/Interface/AddOns. The toc and four runtime Lua files must be directly inside that folder. Restart WoW, form a normal party and type /qff. Use /qff sync to retry. Scroll inside the window for more results.
 
 ## How it works
 
-Polestar supplies player context, availability, completion checks, quest titles, map names, prerequisites, dungeon membership and live party counts. QFF does not ship a quest database. It exchanges delta encoded IDs for active, completed and estimated pickup states over the ordinary PARTY addon channel automatically, even with the panel closed. Anyone in that party with a compatible listener can read these states. Disable QFF to stop sharing. The last synced companions are retained per character in QFFSaved for Solo.
+The selected provider supplies quest metadata and eligibility. QFF uses the character quest log for progress. QFF does not ship a quest database. It exchanges delta encoded IDs for active, completed and estimated pickup states, plus objective counts over the ordinary PARTY addon channel automatically, even with the panel closed. Anyone in that party with a compatible listener can read these states. Disable QFF to stop sharing. The last synced companions are retained per character in QFFSaved for Solo.
 
-Dashboard ranks by shared quest count with a bonus for active quests. Zones use Polestar's quest zone, which can differ from the objective location. Dungeons contain shared quests in the catalog. Chains surfaces possible direct prerequisites, including alternatives. Solo lists quests others have already finished. Check the names and timestamps before relying on saved results. Party shows counts in objective order.
+Dashboard ranks by shared quest count with a bonus for active quests. Zones use the provider's quest zone, which can differ from the objective location. Dungeons contain shared quests in the catalog. Chains surfaces possible direct prerequisites, including alternatives. Solo lists quests others have already finished. Check the names and timestamps before relying on saved results. Party shows counts in objective order.
 
-Pickup estimates omit grey quests, quests more than three levels above you, skill and holiday quests. Item drops, reputation, branches and other conditions can affect actual access. Missing data is unknown. This build does not calculate travel times, full chain paths or XP per hour. Raids are unsupported.
+Polestar pickup estimates omit grey quests, quests more than three levels above you, skill and holiday quests. Item drops, reputation, branches and other conditions can affect actual access. Missing data is unknown. This build does not calculate travel times, full chain paths or XP per hour. Raids are unsupported.
 
 ## Verification
 

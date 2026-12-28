@@ -1,9 +1,9 @@
 local _, Q = ...
 local P = Polestar
-local DB, C = P.QuestDB, P.Compat
 
 -- Only retain decisions. Polestar owns quest records and requirement rules.
-function Q.scan(pause)
+function Q.polestarScan(pause)
+    local DB,C=P.QuestDB,P.Compat
     if not DB or not DB.Load() or not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then
         return nil, "Enable Polestar QuestDB and its data pack, then reload."
     end
@@ -49,6 +49,7 @@ local function ranked(groups)
 end
 
 function Q.plan(team,dungeons)
+    local DB,C=Q.source,Q.source
     local zones, runs, chains, solo, party = {},{},{},{},{}
     local seen={}
     for _,p in ipairs(team) do
@@ -72,7 +73,8 @@ function Q.plan(team,dungeons)
         local zone=q and q.zone and C.MapName(q.zone) or "Unmapped"
         if active>0 then add(party,"Active quests",row) end
         if all then
-            if dungeons[id] then add(runs,dungeons[id],row)
+            local run=dungeons[id] or (q and q.dungeon)
+            if run then add(runs,run,row)
             else add(zones,zone,row) end
         elseif othersDone and #team>1 and playable(team[1].state[id]) then
             add(solo,zone,row)

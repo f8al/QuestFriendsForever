@@ -37,7 +37,7 @@ function UnitExists(s) return s=="party1" end
 IsInRaid,InCombatLockdown=noop,noop
 GetTime,time=os.time,os.time
 UISpecialFrames,SlashCmdList={},{}
-for _,file in ipairs({"Planner","Sync","Panel"}) do
+for _,file in ipairs({"Providers","Planner","Sync","Panel"}) do
     assert(loadfile(file..".lua"))("QuestFriendsForever",Q)
 end
 events.OnEvent(nil,"PLAYER_LOGIN")
@@ -66,3 +66,49 @@ UnitExists=noop
 events.OnEvent(nil,"GROUP_ROSTER_UPDATE")
 assert(not next(Q.peers) and QFFSaved.Friend)
 print("PASS: scan, sync, roster, saved party, dashboard, zones, dungeons, chains, solo and party")
+
+-- A clean Questie only client exchanges snapshots with the Polestar fixture.
+local data={
+    [1]={name="Shared",zoneOrSort=10,questLevel=42},
+    [2]={name="First",zoneOrSort=10,questLevel=40},
+    [3]={name="Next",zoneOrSort=10,preQuestSingle={2},questLevel=43},
+    [4]={name="Dungeon",zoneOrSort=20,questLevel=42},
+    [5]={name="Locked",zoneOrSort=10,requiredLevel=50},
+    [6]={name="Hidden",zoneOrSort=10}
+}
+local qdb={QuestPointers=data,QueryQuestSingle=function(i,k) return data[i][k] end,
+    IsDoable=function(i) return i~=6 end,IsDungeonQuest=function(i) return i==4 end}
+Questie={API={isReady=false}}
+QuestieLoader={ImportModule=function(_,name) assert(name=="QuestieDB") return qdb end}
+C_Map={GetAreaInfo=function(id) return "Area "..id end}
+function UnitLevel() return 42 end
+function UnitName() return "Friend","Tester" end
+C_QuestLog.GetNumQuestLogEntries=function() return 1 end
+C_QuestLog.GetInfo=function() return {questID=1} end
+C_QuestLog.GetQuestObjectives=function() return {{numRequired=5,numFulfilled=4}} end
+local other={}
+local saved=Polestar
+Polestar=nil
+for _,file in ipairs({"Providers","Planner","Sync","Panel"}) do
+    assert(loadfile(file..".lua"))("QFF",other)
+end
+assert(not other.scan())
+Questie.API.isReady=true
+UnitExists=function(u) return u=="party1" end
+events.OnEvent(nil,"PLAYER_LOGIN")
+timers[3]()
+assert(other.source.name=="Questie" and other.source.readLog()[1]=="4/5")
+assert(other.mine[1]=="A" and other.mine[2]=="D" and other.mine[3]=="P")
+assert(not other.mine[5] and not other.mine[6])
+receive("Friend Tester","1:1:1:"..Q.encode(Q.mine))
+receive("Friend Tester","C1:2/5")
+assert(other.counts["Friend Tester"][1]=="2/5")
+local mixed=other.plan({{name="Me",state=other.mine},other.peers["Friend Tester"]},{})
+assert(mixed.Zones[1].name=="Area 10" and mixed.Dungeons[1].name=="Area 20")
+SlashCmdList.QUESTFRIENDSFOREVER("open")
+Polestar=saved
+Q.switch("questie")
+assert(Q.scan() and Q.source.name=="Questie")
+Q.switch("auto")
+assert(Q.scan() and Q.source.name=="Polestar")
+print("PASS: Questie readiness, Questie only client, eligibility, mixed party, counts, switching")

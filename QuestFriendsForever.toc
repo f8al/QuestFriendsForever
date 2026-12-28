@@ -1,9 +1,10 @@
 ## Interface: 16001
 ## Title: Quest Friends Forever
-## Notes: Compare party progress and plan your next adventure with Polestar.
-## Version: 0.1.0
-## Dependencies: Polestar
-## SavedVariablesPerCharacter: QFFSaved
+## Notes: Compare party progress and plan your next adventure with Polestar or Questie.
+## Version: 0.2.0
+## OptionalDeps: Polestar, QuestieDB, Questie
+## SavedVariablesPerCharacter: QFFSaved, QFFProvider
+Providers.lua
 Planner.lua
 Sync.lua
 Panel.lua

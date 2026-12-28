@@ -1,10 +1,10 @@
 local _, Q = ...
-local C, prefix = Polestar.Compat, "QFF1"
+local C, prefix = Q.identity, "QFF1"
 local peers, incoming, units, queue = {}, {}, {}, {}
 local version, last, force, dirty, worker = 0,nil,false,true,nil
 Q.peers=peers
 Q.units=units
-Q.status="Reading Polestar..."
+Q.status="Reading quest data..."
 local function roster()
     local fresh={}
     if not IsInRaid() then
@@ -55,6 +55,20 @@ local function publish()
     end
     force=false
 end
+-- Counts travel separately so progress changes never require a full snapshot.
+local counts, sent = {}, {}
+Q.counts=counts
+local function progress()
+    if not Q.source or Q.status or not next(units) then return end
+    local log=Q.source.readLog()
+    for id in pairs(sent) do if not log[id] then sent[id]=nil end end
+    for id,value in pairs(log) do
+        if sent[id]~=value and #value<=180 then
+            sent[id]=value
+            return "C"..id..":"..value
+        end
+    end
+end
 local savePeers
 local function receive(sender,msg)
     local key
@@ -62,7 +76,21 @@ local function receive(sender,msg)
         if C.SenderIsUnit(sender,unit) or C.SenderName(sender)==name then key=name break end
     end
     if not key then return end
+    local id,value=msg:match("^C(%d+):([%d/, ]*)$")
+    if id then
+        id=tonumber(id)
+        if id>0 and id<100000000 then
+            local t=counts[key] or {}
+            if t[id] or (t.n or 0)<80 then
+                if not t[id] then t.n=(t.n or 0)+1 end
+                t[id]=value
+                counts[key]=t
+            end
+        end
+        return
+    end
     if msg=="?" then
+        sent={}
         force=true
         return
     end
@@ -81,6 +109,12 @@ local function receive(sender,msg)
         incoming[key]=nil
         local state=Q.decode(table.concat(r,"",1,n))
         if state then
+            for q in pairs(counts[key] or {}) do
+                if q~="n" and state[q]~="A" then
+                    counts[key][q]=nil
+                    counts[key].n=counts[key].n-1
+                end
+            end
             peers[key]={name=key,state=state,stamp=time()}
             savePeers()
             Q.changed=true
@@ -98,6 +132,7 @@ local function send(msg)
 end
 function Q.refresh()
     roster()
+    sent={}
     dirty,force=true,true
     send("?")
 end
@@ -116,11 +151,18 @@ events:SetScript("OnEvent",function(_,e,a,b,c,d)
         local old=units
         roster()
         for key in pairs(units) do if not old[key] then Q.refresh() break end end
+        for key in pairs(counts) do if not units[key] then counts[key]=nil end end
         if not next(units) then queue={} end
         Q.changed=true
     else dirty=true end
 end)
-local nextScan=0
+local nextScan,nextCounts=0,0
+function Q.switch(name)
+    QFFProvider=name
+    worker,last,queue,nextScan=nil,nil,{},0
+    Q.mine,Q.source,Q.status,Q.changed=nil,nil,'Reading quest data...',true
+    Q.refresh()
+end
 C_Timer.NewTicker(0.15,function()
     if not ready or InCombatLockdown() then return end
     if dirty and not worker and GetTime()>=nextScan then
@@ -138,12 +180,19 @@ C_Timer.NewTicker(0.15,function()
                     Q.status=nil
                     local encoded=Q.encode(state)
                     if last~=encoded then last,force=encoded,true end
-                else Q.status=err or tostring(state) end
+                else
+                    Q.status=err or tostring(state)
+                    if not Q.source then dirty=true end
+                end
                 Q.changed=true
                 break
             end
         end
     end
     if force and not worker and next(units) and #queue==0 then publish() end
-    if #queue>0 then send(table.remove(queue,1)) end
+    if #queue>0 then send(table.remove(queue,1))
+    elseif GetTime()>=nextCounts then
+        local msg=progress()
+        if msg then send(msg) else nextCounts=GetTime()+1 end
+    end
 end)
