@@ -18,9 +18,13 @@ Place the QuestFriendsForever folder directly under _forever_/Interface/AddOns. 
 
 The selected provider supplies quest metadata and eligibility. QFF uses the character quest log for progress. QFF does not ship a quest database. It exchanges delta encoded IDs for active, completed and estimated pickup states, plus objective counts over the ordinary PARTY addon channel automatically, even with the panel closed. Anyone in that party with a compatible listener can read these states. Disable QFF to stop sharing. The last synced companions are retained per character in QFFSaved for Solo.
 
-Dashboard ranks by shared quest count with a bonus for active quests. Zones use the provider's quest zone, which can differ from the objective location. Dungeons contain shared quests in the catalog. Chains surfaces possible direct prerequisites, including alternatives. Solo lists quests others have already finished. Check the names and timestamps before relying on saved results. Party shows counts in objective order.
+Dashboard ranks by shared quest count with a bonus for active quests. Zones use the provider's quest zone, which can differ from the objective location. Dungeons contain shared quests in the catalog. Chains shows ordered catch-up steps per player for quests someone in the party can already do. It follows multi-step prerequisites, accounts for completed steps, compares alternative paths and skips known branch conflicts. Eligibility and other gates still need to be checked in game. Solo lists quests others have already finished. Check the names and timestamps before relying on saved results. Party shows counts in objective order.
 
-Polestar pickup estimates omit grey quests, quests more than three levels above you, skill and holiday quests. Item drops, reputation, branches and other conditions can affect actual access. Missing data is unknown. This build does not calculate travel times, full chain paths or XP per hour. Raids are unsupported.
+Polestar pickup estimates omit grey quests, quests more than three levels above you, skill and holiday quests. Item drops, reputation, branches and other conditions can affect actual access. Missing data is unknown. Raids are unsupported.
+
+Zones and the Dashboard can suggest a route for up to 12 shared quests with known pickups and turn-ins on your current continent. Travel uses straight-line distance from your position at planning time and an assumed ground speed of 7 yards per second. The estimated saving compares the suggested order with the usual recommendation order for the same quests. Terrain, objective locations, mounts and flight paths are outside this estimate.
+
+Estimated quest XP per hour is per viewer. It divides known quest rewards by the route’s walking time plus four minutes per routed quest. The panel shows how many rewards were available. Active quest rewards come from the client, and Questie can supply additional rewards when its XP data is available. The estimate omits combat XP, party members’ individual rewards and any unreported quest rewards.
 
 ## Verification
 

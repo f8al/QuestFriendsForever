@@ -140,3 +140,54 @@ UnitExists=noop
 events.OnEvent(nil,"GROUP_ROSTER_UPDATE")
 assert(not g.active and not next(g.peers))
 print("PASS: Gear ranking, loot competition, wishlist, scoring, packet assembly and roster reset")
+
+-- Route estimates use one continent, preserve pickup-before-turn-in, and
+-- report XP coverage when a provider cannot price every quest.
+local previousSource,previousPosition=Q.source,Q.playerPosition
+local plannerRecords={
+    [11]={title="Far",zone=10,finish={{1,700,0}}},
+    [12]={title="Near",zone=10,start={{1,140,0}},finish={{1,70,0}}},
+    [13]={title="Other continent",zone=10,finish={{2,7,0}}},
+    [14]={title="Needs a pickup marker",zone=10,finish={{1,10,0}}},
+    [21]={title="Start",zone=10},
+    [22]={title="Middle",zone=10,pre={21}},
+    [23]={title="Other requirement",zone=10},
+    [24]={title="Unknown alternative",zone=10},
+    [25]={title="Shared target",zone=10,preAll={22},pre={23,24}},
+    [26]={title="Cyclic target",zone=10,pre={27}},
+    [27]={title="Cycle",zone=10,pre={26}},
+    [28]={title="Excluded target",zone=10,pre={21},excl={29}},
+    [29]={title="Completed exclusive",zone=10},
+}
+Q.source={
+    GetQuest=function(id) return plannerRecords[id] end,
+    GetQuestTitle=function(id) return plannerRecords[id] and plannerRecords[id].title end,
+    MapName=function() return "Test zone" end,
+    VisitPoints=function(refs,visit)
+        for _,point in ipairs(refs or {}) do visit(unpack(point)) end
+    end,
+    RewardXP=function(id,active)
+        if id==11 then assert(active) return 1200 end
+    end,
+}
+Q.playerPosition=function() return 1,0,0 end
+local planningTeam={
+    {name="Me",state={[11]="A",[12]="P",[13]="A",[14]="P",[25]="P",[26]="P",[28]="P"}},
+    {name="Friend",state={[11]="A",[12]="P",[13]="A",[14]="P",[21]="A",[23]="P",[29]="D"}},
+}
+local plan=Q.plan(planningTeam,{})
+local route=assert(plan.Zones[1].route)
+assert(#route.rows==2 and route.rows[1].id==12 and route.rows[2].id==11)
+assert(route.yards==840 and route.baseline==1330 and route.savedMinutes>0)
+assert(route.xpCount==1 and route.xp==1200 and route.xpPerHour==7200)
+assert(#plan.Chains==1 and #plan.Chains[1].rows==3)
+for i,id in ipairs({21,22,23}) do assert(plan.Chains[1].rows[i].id==id) end
+
+planningTeam[2].state[21]="D"
+planningTeam[2].state[24]="D"
+plan=Q.plan(planningTeam,{})
+assert(#plan.Chains[1].rows==1 and plan.Chains[1].rows[1].id==22)
+Q.playerPosition=function() end
+assert(not Q.plan(planningTeam,{}).Zones[1].route)
+Q.source,Q.playerPosition=previousSource,previousPosition
+print("PASS: travel order and savings, partial XP, chain dependencies, alternatives, cycles and exclusives")

@@ -60,6 +60,9 @@ local function render()
         for _,p in pairs(QFFSaved or {}) do team[#team+1]=p end
     end
     table.sort(missing)
+    local localPlayer=table.remove(team,1)
+    table.sort(team,function(a,b) return a.name<b.name end)
+    table.insert(team,1,localPlayer)
     status:SetText(Q.status or (#missing>0 and "Waiting for QFF from "..table.concat(missing,", ")
         or (Q.source.name.."   /   "..#team.." players   /   "..tab.."   /   Scroll for more")))
     if tab=="Gear" then
@@ -89,10 +92,34 @@ local function render()
     end
     if not catalog then put("Dungeon classification unavailable. Enable Polestar Codex and reload.") end
     local function group(g,limit)
+        local route=g.route
         heading(g.name.."   /   "..#g.rows.." quests")
-        for i,r in ipairs(g.rows) do
+        local ordered=g.rows
+        if route then
+            put(("   Route: %d/%d quests, %.1f min walking, %.1f min saved"):format(
+                #route.rows,#g.rows,route.travelMinutes,route.savedMinutes))
+            if route.xpPerHour then
+                put(("   Your quest XP/hour: ~%d   /   Rewards known for %d/%d routed quests"):format(
+                    math.floor(route.xpPerHour+0.5),route.xpCount,#route.rows))
+            else
+                put("   Your quest XP/hour: reward data unavailable")
+            end
+            ordered={}
+            local routed={}
+            for _,r in ipairs(route.rows) do
+                ordered[#ordered+1],routed[r.id]=r,true
+            end
+            for _,r in ipairs(g.rows) do
+                if not routed[r.id] then ordered[#ordered+1]=r end
+            end
+        end
+        if g.unresolved and g.unresolved>0 then
+            put("   No route found for "..g.unresolved.." party member(s)")
+        end
+        for i,r in ipairs(ordered) do
             if limit and i>limit then break end
-            put("   "..r.title)
+            local prefix=route and i<=#route.rows and ("   "..i..". ") or "   "
+            put(prefix..r.title)
             put("      |cff87d9cb"..r.detail.."|r")
         end
     end
@@ -104,7 +131,7 @@ local function render()
             put("Shared quests score two points plus one per player already on the quest.")
             group(best,5)
         else put("No shared pickups or active quests found. Check Chains.") end
-        if plan.Chains[1] then heading("Possible catch up") group(plan.Chains[1],1) end
+        if plan.Chains[1] then heading("Possible catch up") group(plan.Chains[1],3) end
     elseif tab=="Party" then
         local logs={You=Q.source.readLog()}
         for _,m in ipairs(P and P.Party and P.Party.Members() or {}) do logs[m.key]=m.quests end
@@ -126,7 +153,8 @@ local function render()
             end
         end
     else
-        if tab=="Chains" then put("Possible prerequisites for a quest another player can already do.") end
+        if tab=="Chains" then put("Possible catch-up steps. Confirm eligibility before starting.") end
+        if tab=="Zones" then put("Travel uses pickup and turn-in markers. XP includes a 4 min allowance per quest.") end
         for _,g in ipairs(plan[tab]) do group(g) end
     end
     if plan[tab] and #plan[tab]==0 then put("No matching quests yet.") end
