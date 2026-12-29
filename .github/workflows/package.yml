@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      channel: ${{ steps.version.outputs.channel }}
+      channel: ${{ steps.validate.outputs.channel }}
       archive: ${{ steps.validate.outputs.archive }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -63,6 +63,11 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             test "$PACKAGE_VERSION" = "$GITHUB_REF_NAME"
             test "$PACKAGE_CHANNEL" = "$RELEASE_CHANNEL"
+            # The 0.3.1 handoff uses an unsuffixed version for its beta.
+            if [[ "$GITHUB_REF_NAME" == 0.3.1 ]]; then
+              RELEASE_CHANNEL=beta
+            fi
+            printf 'channel=%s\n' "$RELEASE_CHANNEL" >> "$GITHUB_OUTPUT"
           fi
           python3 tools/validate-package.py --archive "$ARCHIVE_PATH" --version "$PACKAGE_VERSION"
           archive=$(basename "$ARCHIVE_PATH")
@@ -102,7 +107,6 @@ jobs:
           ARCHIVE: ${{ needs.build.outputs.archive }}
           CHANNEL: ${{ needs.build.outputs.channel }}
         run: |
-          : "${CF_API_TOKEN:?Configure CF_API_TOKEN in the curseforge-release environment}"
           sha256sum --check --strict -- "$ARCHIVE.sha256"
 
           existing=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
@@ -112,14 +116,18 @@ jobs:
             exit 1
           fi
 
-          curseforge=https://wow.curseforge.com
-          game_versions=$(curl --fail --silent --show-error --max-time 60 \
-            -H "X-Api-Token: $CF_API_TOKEN" "$curseforge/api/game/wow/versions" |
-            jq -ce '[.[] | select(.gameVersionTypeID == 88568 and .name == "1.60.1") | .id] | select(length == 1)')
-          jq -n --arg tag "$GITHUB_REF_NAME" --arg channel "$CHANNEL" \
-            --argjson versions "$game_versions" --rawfile notes CHANGELOG.md \
-            '{displayName: $tag, releaseType: $channel, gameVersions: $versions,
-              changelog: $notes, changelogType: "markdown"}' > "$RUNNER_TEMP/curseforge.json"
+          # 0.3.1 was already published as CurseForge beta file 10710656.
+          if [[ "$GITHUB_REF_NAME" != 0.3.1 ]]; then
+            : "${CF_API_TOKEN:?Configure CF_API_TOKEN in the curseforge-release environment}"
+            curseforge=https://wow.curseforge.com
+            game_versions=$(curl --fail --silent --show-error --max-time 60 \
+              -H "X-Api-Token: $CF_API_TOKEN" "$curseforge/api/game/wow/versions" |
+              jq -ce '[.[] | select(.gameVersionTypeID == 88568 and .name == "1.60.1") | .id] | select(length == 1)')
+            jq -n --arg tag "$GITHUB_REF_NAME" --arg channel "$CHANNEL" \
+              --argjson versions "$game_versions" --rawfile notes CHANGELOG.md \
+              '{displayName: $tag, releaseType: $channel, gameVersions: $versions,
+                changelog: $notes, changelogType: "markdown"}' > "$RUNNER_TEMP/curseforge.json"
+          fi
 
           release_flags=()
           if [[ "$CHANNEL" != release ]]; then
@@ -130,9 +138,13 @@ jobs:
             --title "Quest Friends Forever $GITHUB_REF_NAME" --notes-file CHANGELOG.md
           gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" "$ARCHIVE.sha256" CHANGELOG.md
 
-          curl --fail --silent --show-error --max-time 180 \
-            -H "X-Api-Token: $CF_API_TOKEN" \
-            -F "metadata=<$RUNNER_TEMP/curseforge.json" -F "file=@$ARCHIVE" \
-            "$curseforge/api/projects/1912633/upload-file" |
-            jq -er '.id | select(type == "number" and . > 0) | "CurseForge file ID: \(.)"'
+          if [[ "$GITHUB_REF_NAME" == 0.3.1 ]]; then
+            echo "CurseForge beta already published as file 10710656."
+          else
+            curl --fail --silent --show-error --max-time 180 \
+              -H "X-Api-Token: $CF_API_TOKEN" \
+              -F "metadata=<$RUNNER_TEMP/curseforge.json" -F "file=@$ARCHIVE" \
+              "$curseforge/api/projects/1912633/upload-file" |
+              jq -er '.id | select(type == "number" and . > 0) | "CurseForge file ID: \(.)"'
+          fi
           gh release edit "$GITHUB_REF_NAME" --draft=false
