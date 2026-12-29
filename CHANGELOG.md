@@ -1,3 +1,9 @@
+# Version 0.3.3
+
+* Added local chat alerts when all synced party members on a shared quest finish the same objective. Control alerts with `/qff alerts on` and `/qff alerts off`.
+* Expanded dungeon preparation checklists with per-player pickups, objective progress, turn-ins and catch-up steps. Polestar Codex adds quest givers, entrance zones and known access requirements.
+* Restored the `QuestFriendsForever_<version>.zip` filename format for CurseForge uploads.
+
 # Version 0.3.2-beta1
 
 * Added suggested routes for shared quests, with estimated walking time and time saved.
