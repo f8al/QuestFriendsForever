@@ -65,9 +65,99 @@ end
 -- Counts travel separately so progress changes never require a full snapshot.
 local counts, sent = {}, {}
 Q.counts=counts
+local localLog,objectiveHistory={},{}
+function Q.objectiveCounts(value)
+    if type(value)~="string" or #value>180 then return end
+    local result={}
+    local pos=1
+    while pos<=#value do
+        local first,last,done,total=value:find("(%d+)/(%d+)",pos)
+        if first~=pos then return end
+        done,total=tonumber(done),tonumber(total)
+        if total>999999 or done>total then return end
+        result[#result+1]={done,total}
+        pos=last+1
+        if pos<=#value then
+            local nextCount=value:match("^,%s*()",pos)
+            if not nextCount or nextCount>#value then return end
+            pos=nextCount
+        end
+    end
+    return result
+end
+
+local function checkObjectives(id)
+    if QFFAlerts==false or not Q.mine or Q.mine[id]~="A" then
+        objectiveHistory[id]=nil
+        return
+    end
+    local localCounts=Q.objectiveCounts(localLog[id])
+    if not localCounts or #localCounts==0 then
+        objectiveHistory[id]=nil
+        return
+    end
+    local names,values={}, {localCounts}
+    for name in pairs(units) do
+        local peer=peers[name]
+        if not peer then return end
+        if peer.state[id]=="A" then
+            local progress=Q.objectiveCounts(counts[name] and counts[name][id])
+            if not progress or #progress~=#localCounts then return end
+            for i,line in ipairs(progress) do
+                if line[2]~=localCounts[i][2] then return end
+            end
+            names[#names+1],values[#values+1]=name,progress
+        end
+    end
+    if #names==0 then objectiveHistory[id]=nil return end
+    table.sort(names)
+    local totals={}
+    for i,line in ipairs(localCounts) do totals[i]=line[2] end
+    local signature=table.concat(names,"\n")..":"..table.concat(totals,",")
+    local history=objectiveHistory[id]
+    if not history or history.members~=signature then
+        history={members=signature}
+        objectiveHistory[id]=history
+    end
+    local completed={}
+    for i,line in ipairs(localCounts) do
+        local done=line[2]>0
+        for _,progress in ipairs(values) do
+            if progress[i][1]<line[2] then done=false break end
+        end
+        if done and history[i]==false then completed[#completed+1]=tostring(i) end
+        history[i]=done or history[i]==true
+    end
+    if #completed>0 and DEFAULT_CHAT_FRAME then
+        local title=Q.source and Q.source.GetQuestTitle(id) or ("Quest "..id)
+        local label=#completed==1 and "objective " or "objectives "
+        DEFAULT_CHAT_FRAME:AddMessage("QFF: "..title.." - "..label..table.concat(completed,", ")..
+            " complete for all "..#values.." players on the quest.")
+    end
+end
+
+function Q.setObjectiveAlerts(enabled)
+    QFFAlerts=enabled
+    objectiveHistory={}
+    if enabled then
+        for id in pairs(localLog) do checkObjectives(id) end
+    end
+end
+
 local function progress()
     if not Q.source or Q.status or not next(units) then return end
     local log=Q.source.readLog()
+    local previous=localLog
+    localLog=log
+    for id in pairs(objectiveHistory) do
+        if not log[id] then objectiveHistory[id]=nil end
+    end
+    for id,value in pairs(log) do
+        if value~=previous[id] then
+            checkObjectives(id)
+            Q.progressChanged=true
+        end
+    end
     for id in pairs(sent) do if not log[id] then sent[id]=nil end end
     for id,value in pairs(log) do
         if sent[id]~=value and #value<=180 then
@@ -87,12 +177,14 @@ local function receive(sender,msg)
     local id,value=msg:match("^C(%d+):([%d/, ]*)$")
     if id then
         id=tonumber(id)
-        if id>0 and id<100000000 then
+        if id>0 and id<100000000 and Q.objectiveCounts(value) then
             local t=counts[key] or {}
             if t[id] or (t.n or 0)<80 then
                 if not t[id] then t.n=(t.n or 0)+1 end
                 t[id]=value
                 counts[key]=t
+                checkObjectives(id)
+                if peers[key] and peers[key].state[id]=="A" then Q.progressChanged=true end
             end
         end
         return
@@ -125,6 +217,7 @@ local function receive(sender,msg)
             end
             peers[key]={name=key,state=state,stamp=time()}
             savePeers()
+            for id in pairs(localLog) do checkObjectives(id) end
             Q.changed=true
         end
     end
@@ -161,12 +254,19 @@ events:SetScript("OnEvent",function(_,e,a,b,c,d)
         for key in pairs(units) do if not old[key] then Q.refresh() break end end
         for key in pairs(counts) do if not units[key] then counts[key]=nil end end
         if not next(units) then queue={} end
+        for key in pairs(old) do
+            if not units[key] then objectiveHistory={} break end
+        end
+        for key in pairs(units) do
+            if not old[key] then objectiveHistory={} break end
+        end
         Q.changed=true
     else dirty=true end
 end)
 local nextScan,nextCounts=0,0
 function Q.switch(name)
     QFFProvider=name
+    localLog,objectiveHistory={},{}
     worker,last,queue,nextScan=nil,nil,{},0
     Q.mine,Q.source,Q.status,Q.changed=nil,nil,'Reading quest data...',true
     Q.refresh()
@@ -186,6 +286,7 @@ C_Timer.NewTicker(0.15,function()
                 if ok and state then
                     Q.mine=state
                     Q.status=nil
+                    for id in pairs(localLog) do checkObjectives(id) end
                     local encoded=Q.encode(state)
                     if last~=encoded then last,force=encoded,true end
                 else

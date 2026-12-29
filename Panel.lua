@@ -32,15 +32,22 @@ local function draw()
 end
 f:EnableMouseWheel(true)
 f:SetScript("OnMouseWheel",function(_,delta) offset=offset-delta*3 draw() end)
-local catalog,plan
+local catalog,dungeonInfo,dungeonQuests,plan
 local function index()
     if Q.source.name=='Questie' then return {} end
     local d=P.Dungeons
     if not d or not d.Load() then return end
     local result={}
+    dungeonInfo,dungeonQuests={},{}
     for _,run in ipairs(d.List()) do
-        for _,q in ipairs(d.Quests(run.key)) do
-            if q.id then result[q.id]=run.name end
+        if run.kind~="raid" then
+            dungeonInfo[run.name]=run
+            for _,q in ipairs(d.Quests(run.key)) do
+                if q.id then
+                    result[q.id]=run.name
+                    dungeonQuests[q.id]=q
+                end
+            end
         end
     end
     return result
@@ -75,7 +82,7 @@ local function render()
         for i=2,#team do heading(team[i].name.."   Last seen "..date("%b %d %H:%M",team[i].stamp)) end
         put("Only quests already completed by everyone else. Branch choices may still matter.")
     end
-    if #team<2 and tab~="Party" then
+    if #team<2 and tab~="Party" and tab~="Dungeons" then
         heading("Find your quest friends")
         put("Group with another QFF player to compare quests. Use Party to see your log.")
         put("Solo uses saved results from your last synced group when you are alone.")
@@ -132,6 +139,84 @@ local function render()
             group(best,5)
         else put("No shared pickups or active quests found. Check Chains.") end
         if plan.Chains[1] then heading("Possible catch up") group(plan.Chains[1],3) end
+    elseif tab=="Dungeons" then
+        Q.progressChanged=false
+        local log=Q.source.readLog()
+        local faction=UnitFactionGroup and UnitFactionGroup("player")
+        local factionKey=({Alliance="A",Horde="H"})[faction]
+        if #plan.DungeonPrep>0 then
+            put("Before entering: confirm access, assign roles, repair and check supplies.")
+        else
+            put("No dungeon quests in your party's active or estimated pickup lists.")
+        end
+        for _,g in ipairs(plan.DungeonPrep) do
+            heading(g.name.."   /   "..#g.rows.." quests to prepare")
+            local info=dungeonInfo and dungeonInfo[g.name]
+            if info then
+                local facts={}
+                if info.minLevel then
+                    local levels=tostring(info.minLevel)
+                    if info.maxLevel and info.maxLevel~=info.minLevel then levels=levels.."-"..info.maxLevel end
+                    facts[#facts+1]="Recommended level "..levels
+                end
+                if info.zoneName then facts[#facts+1]="Entrance: "..info.zoneName end
+                if #facts>0 then put("   "..table.concat(facts,"   /   ")) end
+                if info.attune and (info.attune[factionKey] or 0)>0 then
+                    local d=P.Dungeons
+                    if d.Attunements then
+                        for _,access in ipairs(d.Attunements(info.key,factionKey) or {}) do
+                            local who=({each="each player",one="one player"})[access.need]
+                            local name=access.name or (access.item and access.item.name)
+                            if name then
+                                put("   Check access: "..name..(who and " ("..who..")" or ""))
+                            end
+                        end
+                    else
+                        put("   Review keys and attunement requirements in Polestar Codex.")
+                    end
+                end
+            end
+            for _,r in ipairs(g.rows) do
+                local q=dungeonQuests and dungeonQuests[r.id]
+                put("   "..r.title..(q and q.inside and "   /   Dungeon objective" or ""))
+                for _,p in ipairs(team) do
+                    local state=p.state[r.id]
+                    local statusText=({D="Turned in",P="Check pickup",A="In log"})[state]
+                    if state=="P" and q then
+                        local giver=q.start and q.start.name or (q.startItem and q.startItem.name)
+                        if giver then statusText=statusText.." from "..giver end
+                        if q.start and q.start.inside then statusText=statusText.." (inside)" end
+                    elseif state=="A" then
+                        local playerCounts=Q.counts[p.name]
+                        local value=p==team[1] and log[r.id] or (playerCounts and playerCounts[r.id])
+                        local objectives=Q.objectiveCounts(value)
+                        if objectives and #objectives>0 then
+                            local complete=0
+                            for _,objective in ipairs(objectives) do
+                                if objective[2]>0 and objective[1]==objective[2] then complete=complete+1 end
+                            end
+                            if complete==#objectives then
+                                local receiver=q and q.finish and q.finish.name
+                                statusText="Objectives complete"..(receiver and " / Turn in to "..receiver or "")
+                            else
+                                statusText=("%d/%d objectives complete"):format(complete,#objectives)
+                            end
+                        end
+                    end
+                    if not statusText then
+                        local steps
+                        for _,path in ipairs(r.catchUp or {}) do
+                            if path.name==p.name then steps=path.steps break end
+                        end
+                        if steps then
+                            local first=Q.source.GetQuestTitle(steps[1]) or ("Quest "..steps[1])
+                            statusText="Start with "..first..(#steps>1 and ("   /   "..#steps.." steps in Chains") or "")
+                        else statusText="Check eligibility" end
+                    end
+                    put("      |cff87d9cb"..p.name..": "..statusText.."|r")
+                end
+            end
+        end
     elseif tab=="Party" then
         local logs={You=Q.source.readLog()}
         for _,m in ipairs(P and P.Party and P.Party.Members() or {}) do logs[m.key]=m.quests end
@@ -157,7 +242,7 @@ local function render()
         if tab=="Zones" then put("Travel uses pickup and turn-in markers. XP includes a 4 min allowance per quest.") end
         for _,g in ipairs(plan[tab]) do group(g) end
     end
-    if plan[tab] and #plan[tab]==0 then put("No matching quests yet.") end
+    if tab~="Dungeons" and plan[tab] and #plan[tab]==0 then put("No matching quests yet.") end
     draw()
 end
 local function button(text,x,y,w,action)
@@ -189,11 +274,19 @@ SlashCmdList.QUESTFRIENDSFOREVER=function(arg)
         tab,offset="Gear",0
         Q.gear.open()
     end
+    if arg=="alerts on" or arg=="alerts off" then
+        local enabled=arg=="alerts on"
+        Q.setObjectiveAlerts(enabled)
+        if DEFAULT_CHAT_FRAME then
+            DEFAULT_CHAT_FRAME:AddMessage("QFF: Shared objective alerts "..(enabled and "enabled." or "disabled."))
+        end
+        return
+    end
     if arg=="questie" or arg=="polestar" or arg=="auto" then
-        catalog,plan=nil,nil
+        catalog,dungeonInfo,dungeonQuests,plan=nil,nil,nil,nil
         Q.switch(arg)
     end
     if arg=="sync"  then Q.refresh() end
     if f:IsShown() and arg=="" then f:Hide() else f:Show() plan=nil render() end
 end
-C_Timer.NewTicker(1,function() if Q.changed or tab=="Party" or tab=="Gear" then render() end end)
+C_Timer.NewTicker(1,function() if Q.changed or tab=="Party" or tab=="Gear" or (tab=="Dungeons" and Q.progressChanged) then render() end end)

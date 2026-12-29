@@ -227,7 +227,7 @@ function Q.plan(team,dungeons)
         if records[id]==nil then records[id]=source.GetQuest(id) or false end
         return records[id]
     end
-    local zones, runs, chains, solo, party = {},{},{},{},{}
+    local zones, runs, chains, solo, party, preparation = {},{},{},{},{},{}
     local seen={}
     for _,p in ipairs(team) do
         for id,s in pairs(p.state) do
@@ -249,8 +249,9 @@ function Q.plan(team,dungeons)
         local row={id=id,title=title,detail=table.concat(labels,"   "),score=2+active}
         local zone=q and q.zone and source.MapName(q.zone) or "Unmapped"
         if active>0 then add(party,"Active quests",row) end
+        local run=dungeons[id] or (q and q.dungeon)
+        if run then add(preparation,run,row) end
         if all then
-            local run=dungeons[id] or (q and q.dungeon)
             if run then add(runs,run,row)
             else add(zones,zone,row) end
         elseif othersDone and #team>1 and playable(team[1].state[id]) then
@@ -269,6 +270,7 @@ function Q.plan(team,dungeons)
             end
             if #paths>0 then
                 local group={name=title.." (#"..id..")",rows={},unresolved=unresolved,stepCount=0}
+                row.catchUp=paths
                 for _,path in ipairs(paths) do
                     group.stepCount=group.stepCount+#path.steps
                     for i,step in ipairs(path.steps) do
@@ -289,6 +291,6 @@ function Q.plan(team,dungeons)
     for _,group in ipairs(rankedZones) do
         group.route=estimateRoute(group,team,source,quest,continent,x,y)
     end
-    return {Zones=rankedZones,Dungeons=ranked(runs),Chains=ranked(chains),
+    return {Zones=rankedZones,Dungeons=ranked(runs),DungeonPrep=ranked(preparation),Chains=ranked(chains),
         Solo=ranked(solo),Party=ranked(party)}
 end

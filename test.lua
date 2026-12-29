@@ -191,3 +191,75 @@ Q.playerPosition=function() end
 assert(not Q.plan(planningTeam,{}).Zones[1].route)
 Q.source,Q.playerPosition=previousSource,previousPosition
 print("PASS: travel order and savings, partial XP, chain dependencies, alternatives, cycles and exclusives")
+
+-- Exercise alerts through the addon message and local polling entry points.
+local alerts,notices={},{}
+local progressLog={[1]="0/5, 1/1"}
+local now=100
+local inParty=true
+GetTime=function() return now end
+UnitExists=function(unit) return inParty and unit=="party1" end
+DEFAULT_CHAT_FRAME={AddMessage=function(_,text) notices[#notices+1]=text end}
+alerts.identity=compat
+local alertSource={GetQuestTitle=db.GetQuestTitle,readLog=function() return progressLog end}
+function alerts.scan()
+    alerts.source=alertSource
+    return {[1]="A"}
+end
+assert(loadfile("Sync.lua"))("QuestFriendsForever",alerts)
+local tick=timers[#timers]
+local event=events.OnEvent
+local function poll()
+    now=now+2
+    tick()
+end
+local function packet(message,sender)
+    event(nil,"CHAT_MSG_ADDON","QFF1",message,"PARTY",sender or "Friend")
+end
+event(nil,"PLAYER_LOGIN")
+poll()
+poll()
+packet("1:1:1:A1")
+packet("C1:5/5, 1/1","Other")
+packet("C1:1/5, 1/1")
+assert(#notices==0)
+progressLog={[1]="5/5, 1/1"}
+poll()
+assert(#notices==0)
+packet("C1:6/5, 1/1")
+packet("C1:6/6, 1/1")
+assert(#notices==0)
+packet("C1:5/5, 1/1")
+assert(#notices==1 and notices[1]:find("objective 1 complete",1,true))
+packet("C1:4/5, 1/1")
+packet("C1:5/5, 1/1")
+assert(#notices==1)
+
+inParty=false
+event(nil,"GROUP_ROSTER_UPDATE")
+inParty=true
+event(nil,"GROUP_ROSTER_UPDATE")
+packet("2:1:1:A1")
+packet("C1:5/5, 1/1")
+assert(#notices==1)
+alerts.setObjectiveAlerts(false)
+packet("C1:5/5, 0/1")
+packet("C1:5/5, 1/1")
+assert(#notices==1)
+alerts.setObjectiveAlerts(true)
+assert(#notices==1)
+assert(#alerts.objectiveCounts("0/0, 1/1")==2)
+assert(not alerts.objectiveCounts("0/5,") and not alerts.objectiveCounts("10/5"))
+print("PASS: shared objective transition, first sync, duplicates, mismatched counts and opt-out")
+
+-- Dungeon preparation includes catch-up quests without widening Dashboard recommendations.
+local prep=Q.plan({
+    {name="You",state={[2]="D",[3]="P",[4]="P"}},
+    {name="Friend",state={[2]="A",[4]="A"}},
+    {name="Veteran",state={[3]="D",[4]="P"}},
+},{[3]="Caverns",[4]="Caverns"})
+assert(#prep.Dungeons[1].rows==1 and prep.Dungeons[1].rows[1].id==4)
+assert(#prep.DungeonPrep[1].rows==2 and prep.DungeonPrep[1].rows[2].id==3)
+local catchUpPath=assert(prep.DungeonPrep[1].rows[2].catchUp[1])
+assert(catchUpPath.name=="Friend" and catchUpPath.steps[1]==2)
+print("PASS: dungeon preparation includes partial-party quests and catch-up paths")

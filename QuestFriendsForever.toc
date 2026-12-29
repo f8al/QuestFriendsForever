@@ -4,7 +4,7 @@
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1912633
 ## OptionalDeps: Polestar, QuestieDB, Questie
-## SavedVariablesPerCharacter: QFFSaved, QFFProvider, QFFWishlist
+## SavedVariablesPerCharacter: QFFSaved, QFFProvider, QFFWishlist, QFFAlerts
 Providers.lua
 Planner.lua
 Gear.lua
