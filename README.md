@@ -1,6 +1,6 @@
 # Quest Friends Forever
 
-QFF 0.3.0 is a party planner for WoW Forever, interface 16001.
+QFF 0.3.1 is a party planner for WoW Forever, interface 16001.
 
 ## Installation
 
@@ -33,3 +33,13 @@ Click Gear to share upgrade and wishlist item IDs with the current party. Each p
 Rankings require Polestar Codex on the viewing client. Automatic upgrade detection requires Polestar gear scoring with Forever Leveling BiS. It considers bosses in dungeons with a minimum level up to three above your level and items usable at your level. Use /qff want 12345 to toggle an item ID on your saved wishlist and share it, including from Questie only clients.
 
 Partial results count only responding players. Dungeons with more interested players rank first, then more unique drops, then fewer contested items. This does not estimate drop rates, check access, or combine quest and loot scores.
+
+## License
+
+Copyright (C) 2026 Skip Cruse (f8al)
+
+Quest Friends Forever is free software. You may redistribute and modify it under version 3 only of the [GNU General Public License](LICENSE), as published by the Free Software Foundation.
+
+This software is distributed without any warranty, including the implied warranties of merchantability or fitness for a particular purpose. See the license for details.
+
+Separately installed addons retain their own licenses.

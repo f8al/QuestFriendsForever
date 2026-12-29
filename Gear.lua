@@ -1,3 +1,6 @@
+-- Copyright (C) 2026 Skip Cruse (f8al)
+-- SPDX-License-Identifier: GPL-3.0-only
+
 local _,Q=...
 local G={peers={},queue={}}
 Q.gear=G
