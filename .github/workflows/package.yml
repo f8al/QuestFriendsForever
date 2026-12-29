@@ -1,0 +1,138 @@
+name: Package QFF
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - '[0-9]*.[0-9]*.[0-9]*'
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
+      archive: ${{ steps.validate.outputs.archive }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate version and changelog
+        id: version
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git merge-base --is-ancestor HEAD refs/remotes/origin/main
+            test "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" = "$(git rev-parse HEAD)"
+            python3 tools/validate-package.py --tag "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            python3 tools/validate-package.py
+          fi
+
+      - name: Run Lua 5.1 regression tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          lua5.1 test.lua
+
+      - name: Build with BigWigsMods Packager v2
+        id: package
+        run: |
+          curl --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/BigWigsMods/packager/01e8631a69c69d7654c788d152630d5fed9e3812/release.sh \
+            --output "$RUNNER_TEMP/packager.sh"
+          bash "$RUNNER_TEMP/packager.sh" -d -g forever -p 1912633 -r "$RUNNER_TEMP/package"
+
+      - name: Validate archive and generate SHA256
+        id: validate
+        env:
+          ARCHIVE_PATH: ${{ steps.package.outputs.archive_path }}
+          PACKAGE_VERSION: ${{ steps.package.outputs.project_version }}
+          PACKAGE_CHANNEL: ${{ steps.package.outputs.release_type }}
+          RELEASE_CHANNEL: ${{ steps.version.outputs.channel }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$PACKAGE_VERSION" = "$GITHUB_REF_NAME"
+            test "$PACKAGE_CHANNEL" = "$RELEASE_CHANNEL"
+          fi
+          python3 tools/validate-package.py --archive "$ARCHIVE_PATH" --version "$PACKAGE_VERSION"
+          archive=$(basename "$ARCHIVE_PATH")
+          mkdir "$RUNNER_TEMP/validated"
+          cp "$ARCHIVE_PATH" CHANGELOG.md "$RUNNER_TEMP/validated/"
+          cd "$RUNNER_TEMP/validated"
+          sha256sum -- "$archive" > "$archive.sha256"
+          printf 'archive=%s\n' "$archive" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: QuestFriendsForever-package
+          path: ${{ runner.temp }}/validated/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'f8al/QuestFriendsForever' && needs.build.outputs.channel != ''
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: curseforge-release
+    permissions:
+      contents: write
+    concurrency:
+      group: qff-publish
+      queue: max
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: QuestFriendsForever-package
+
+      - name: Publish the verified archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ARCHIVE: ${{ needs.build.outputs.archive }}
+          CHANNEL: ${{ needs.build.outputs.channel }}
+        run: |
+          : "${CF_API_TOKEN:?Configure CF_API_TOKEN in the curseforge-release environment}"
+          sha256sum --check --strict -- "$ARCHIVE.sha256"
+
+          existing=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -rs --arg tag "$GITHUB_REF_NAME" '.[][] | select(.tag_name == $tag) | .id')
+          if [[ -n "$existing" ]]; then
+            echo "::error::A GitHub release or draft already exists for $GITHUB_REF_NAME. Check both providers before retrying."
+            exit 1
+          fi
+
+          curseforge=https://wow.curseforge.com
+          game_versions=$(curl --fail --silent --show-error --max-time 60 \
+            -H "X-Api-Token: $CF_API_TOKEN" "$curseforge/api/game/wow/versions" |
+            jq -ce '[.[] | select(.gameVersionTypeID == 88568 and .name == "1.60.1") | .id] | select(length == 1)')
+          jq -n --arg tag "$GITHUB_REF_NAME" --arg channel "$CHANNEL" \
+            --argjson versions "$game_versions" --rawfile notes CHANGELOG.md \
+            '{displayName: $tag, releaseType: $channel, gameVersions: $versions,
+              changelog: $notes, changelogType: "markdown"}' > "$RUNNER_TEMP/curseforge.json"
+
+          release_flags=()
+          if [[ "$CHANNEL" != release ]]; then
+            release_flags+=(--prerelease --latest=false)
+          fi
+          # The draft is a durable duplicate guard, including after an ambiguous upload failure.
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft "${release_flags[@]}" \
+            --title "Quest Friends Forever $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" "$ARCHIVE.sha256" CHANGELOG.md
+
+          curl --fail --silent --show-error --max-time 180 \
+            -H "X-Api-Token: $CF_API_TOKEN" \
+            -F "metadata=<$RUNNER_TEMP/curseforge.json" -F "file=@$ARCHIVE" \
+            "$curseforge/api/projects/1912633/upload-file" |
+            jq -er '.id | select(type == "number" and . > 0) | "CurseForge file ID: \(.)"'
+          gh release edit "$GITHUB_REF_NAME" --draft=false

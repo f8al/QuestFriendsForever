@@ -4,17 +4,29 @@ Start at the [project repository](https://github.com/f8al/QuestFriendsForever). 
 
 For code changes, run `lua test.lua` with Lua 5.1 from the repository root. Describe which checks used simulated clients and which ran in WoW Forever. Preserve copyright notices and submit changes under GNU GPL version 3 only.
 
-## Publishing through CurseForge
+## Packaging and releases
 
-Set the Source for CurseForge project 1912633 to the public Git repository at https://github.com/f8al/QuestFriendsForever.git and choose packaging for tagged commits only. Confirm that ordinary commits will not publish alpha files before running setup.
+Run **Package QFF** from the repository's [Actions tab](https://github.com/f8al/QuestFriendsForever/actions/workflows/package.yml) to test a build. The run uses Lua 5.1, builds and validates the Forever ZIP, and makes it available with a SHA256 checksum in the `QuestFriendsForever-package` artifact. Download and extract that artifact, then install the addon from the ZIP inside it.
 
-Run `./tools/SetupPackaging.ps1` once from the repository root in PowerShell with GitHub CLI signed in as a repository administrator. It checks for an existing hook, pushes main without tags and prompts for a dedicated CurseForge API token. The token is stored in the GitHub webhook URL. Treat hook configuration and delivery logs as sensitive. Revoke the token if exposed.
+Before releasing, put a `# Version <tag>` heading and release notes at the top of CHANGELOG.md. Commit and push the changes to main, run a manual build, and check that the version is unused on GitHub and CurseForge. Push one annotated tag when ready to publish. For example, for a future beta:
 
-Before releasing, update CHANGELOG.md for the intended version, run `lua test.lua`, commit and push main. Verify the tag is unused and the version is not already listed on CurseForge. Push one annotated tag for the intended release. For example, for a future beta:
-
-```powershell
-git tag -a 0.3.2-beta1 -m "QFF 0.3.2 beta 1"
+```sh
+git tag -a 0.3.2-beta1 -m "Quest Friends Forever 0.3.2 beta 1"
 git push origin refs/tags/0.3.2-beta1
 ```
 
-Use a tag such as `0.3.2-alpha1` for alpha or `0.3.2` for a stable release. The tag supplies the TOC version. Check GitHub webhook deliveries and the CurseForge build log. Verify the Forever flavor, changelog, license and matching QuestFriendsForever folder and TOC before announcing the build. Do not also upload a manual ZIP for the same version.
+Tags such as `0.3.2-alpha1`, `0.3.2-beta1` and `0.3.2` become CurseForge alpha, beta and release files, respectively. GitHub marks alpha and beta as prereleases. The tag supplies the packaged TOC version. Both sites receive the validated ZIP. Use the packaged asset on the GitHub release page to install QFF.
+
+### Publishing setup
+
+Generate an upload token in [CurseForge API Tokens](https://www.curseforge.com/account/api-tokens). In GitHub, open [Settings → Environments](https://github.com/f8al/QuestFriendsForever/settings/environments), select `curseforge-release`, and add the environment secret `CF_API_TOKEN`. The GitHub CLI also supports secure interactive entry:
+
+```sh
+gh secret set CF_API_TOKEN --env curseforge-release --repo f8al/QuestFriendsForever
+```
+
+Keep the environment restricted to version tags and limit creation of those tags to trusted release maintainers in the repository's tag ruleset. Keep native CurseForge webhook packaging unconfigured for project 1912633.
+
+### Recovering an interrupted release
+
+The publish job creates a GitHub draft before uploading to CurseForge. If the job fails after that point, check the CurseForge project files for the version, including pending files, before retrying. If CurseForge has already accepted the ZIP, verify the draft assets against the workflow artifact and publish the draft on GitHub. If you confirm the upload never reached CurseForge, delete the draft without deleting the tag and rerun the failed job. Check both sites before announcing the release.
