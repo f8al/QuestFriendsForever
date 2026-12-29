@@ -1,6 +1,6 @@
 # Quest Friends Forever
 
-QFF 0.3.1 is a party planner for WoW Forever, interface 16001.
+QFF is a party planner for WoW Forever, interface 16001.
 
 ## Installation
 
