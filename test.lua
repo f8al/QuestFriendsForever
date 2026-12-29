@@ -263,3 +263,13 @@ assert(#prep.DungeonPrep[1].rows==2 and prep.DungeonPrep[1].rows[2].id==3)
 local catchUpPath=assert(prep.DungeonPrep[1].rows[2].catchUp[1])
 assert(catchUpPath.name=="Friend" and catchUpPath.steps[1]==2)
 print("PASS: dungeon preparation includes partial-party quests and catch-up paths")
+
+local playedPath,playedChannel
+PlaySoundFile=function(path,channel)
+    playedPath,playedChannel=path,channel
+    return true
+end
+SlashCmdList.QUESTFRIENDSFOREVER(" ring ")
+assert(playedPath=="Interface\\AddOns\\QuestFriendsForever\\QuestFriendsForever.mp3")
+assert(playedChannel=="SFX")
+print("PASS: /qff ring plays the bundled audio on the sound effects channel")

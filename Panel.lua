@@ -267,6 +267,13 @@ button("Sync",560,-454,90,Q.refresh)
 label(250,-462,"GameFontNormalSmall",305):SetText("Pickup = estimated    /    ? = unknown or locked")
 SLASH_QUESTFRIENDSFOREVER1="/qff"
 SlashCmdList.QUESTFRIENDSFOREVER=function(arg)
+    if arg:match("^%s*ring%s*$") then
+        local played=PlaySoundFile and PlaySoundFile("Interface\\AddOns\\QuestFriendsForever\\QuestFriendsForever.mp3","SFX")
+        if not played and DEFAULT_CHAT_FRAME then
+            DEFAULT_CHAT_FRAME:AddMessage("QFF: Could not play the ring. Check your sound effects settings.")
+        end
+        return
+    end
     local wanted=tonumber(arg:match("^want%s+(%d+)$"))
     if wanted and wanted>0 and wanted<100000000 then
         QFFWishlist=QFFWishlist or {}

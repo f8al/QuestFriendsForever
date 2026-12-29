@@ -9,6 +9,7 @@ Each player needs QFF and either Polestar with QuestDB enabled or Questie with i
 * /qff auto selects Polestar when available, then Questie. This is the default.
 * /qff questie or /qff polestar selects a provider for this character.
 * /qff sync requests new party snapshots.
+* /qff ring plays the bundled ring locally through the sound effects channel.
 * /qff alerts off or /qff alerts on controls shared objective messages in your local chat.
 
 Questie uses its own eligibility rules and quest area IDs. Dungeon tags are grouped by the recorded area, which may be the pickup zone. Different databases may rank the same party differently. Questie setup reference: https://github.com/Questie/Questie

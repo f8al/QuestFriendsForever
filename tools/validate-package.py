@@ -11,7 +11,7 @@ TOC = f"{ADDON}.toc"
 LUA_FILES = {"Providers.lua", "Planner.lua", "Gear.lua", "Sync.lua", "Panel.lua"}
 PACKAGE_FILES = LUA_FILES | {
     TOC, "LICENSE", "README.md", "CHANGELOG.md", "CONTRIBUTING.md",
-    "SECURITY.md", "TRADEMARKS.md",
+    "SECURITY.md", "TRADEMARKS.md", "QuestFriendsForever.mp3",
 }
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-(alpha|beta)[1-9][0-9]*)?")
@@ -54,6 +54,9 @@ def validate_archive(path, version):
                 require(stat.S_ISREG(mode) and not mode & 0o111,
                         f"ZIP contains a non-regular or executable file: {entry.filename}")
         require(archive.testzip() is None, "ZIP integrity check failed.")
+        sound = "QuestFriendsForever.mp3"
+        require(archive.read(folder + sound) == Path(sound).read_bytes(),
+                "Packaged ring audio differs from the source asset.")
 
         toc = archive.read(folder + TOC).decode("utf-8")
         for key, value in (
