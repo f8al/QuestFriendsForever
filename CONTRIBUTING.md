@@ -15,7 +15,7 @@ git tag -a 0.3.2-beta1 -m "Quest Friends Forever 0.3.2 beta 1"
 git push origin refs/tags/0.3.2-beta1
 ```
 
-Tags such as `0.3.2-alpha1`, `0.3.2-beta1` and `0.3.2` become CurseForge alpha, beta and release files, respectively. The unsuffixed 0.3.1 tag is a GitHub prerelease because [its CurseForge beta](https://www.curseforge.com/wow/addons/questfriendsforever/files/10710656) was already published. GitHub marks alpha and beta as prereleases. The tag supplies the packaged TOC version. For new releases, both sites receive the validated ZIP. Use the packaged asset on the GitHub release page to install QFF.
+Tags such as `0.3.2-alpha1`, `0.3.2-beta1` and `0.3.2` become CurseForge alpha, beta and release files, respectively. The unsuffixed 0.3.1 tag is a GitHub prerelease because [its CurseForge beta](https://www.curseforge.com/wow/addons/questfriendsforever/files/10710656) was already published. GitHub marks alpha and beta as prereleases. The tag supplies the packaged TOC version. For new releases, both sites receive the validated ZIP. The CurseForge filename is `QuestFriendsForever_<tag>.zip`. Use the packaged asset on the GitHub release page to install QFF.
 
 ### Publishing setup
 

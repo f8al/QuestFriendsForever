@@ -143,7 +143,7 @@ jobs:
           else
             curl --fail --silent --show-error --max-time 180 \
               -H "X-Api-Token: $CF_API_TOKEN" \
-              -F "metadata=<$RUNNER_TEMP/curseforge.json" -F "file=@$ARCHIVE" \
+              -F "metadata=<$RUNNER_TEMP/curseforge.json" -F "file=@$ARCHIVE;filename=QuestFriendsForever_${GITHUB_REF_NAME}.zip" \
               "$curseforge/api/projects/1912633/upload-file" |
               jq -er '.id | select(type == "number" and . > 0) | "CurseForge file ID: \(.)"'
           fi
