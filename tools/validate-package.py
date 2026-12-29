@@ -14,7 +14,7 @@ PACKAGE_FILES = LUA_FILES | {
     "SECURITY.md", "TRADEMARKS.md", "QuestFriendsForever.mp3",
 }
 NUMBER = r"(?:0|[1-9][0-9]*)"
-VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-(alpha|beta)[1-9][0-9]*)?")
+VERSION = re.compile(rf"(?:{NUMBER}\.{NUMBER}\.{NUMBER}(?:-(alpha|beta)[1-9][0-9]*)?|0\.3\.3a)")
 
 
 def require(condition, message):

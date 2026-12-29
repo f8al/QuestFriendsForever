@@ -1,3 +1,7 @@
+# Version 0.3.3a
+
+* Added `/qff ring` to play the bundled Quest Friends Forever ring locally through the sound effects channel.
+
 # Version 0.3.3
 
 * Added local chat alerts when all synced party members on a shared quest finish the same objective. Control alerts with `/qff alerts on` and `/qff alerts off`.
