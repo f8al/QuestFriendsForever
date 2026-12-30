@@ -2,25 +2,39 @@
 
 QFF is a party planner for WoW Forever, interface 16001.
 
-## Installation
+## Install and play
 
-Each player needs QFF and either Polestar with QuestDB enabled or Questie with its matching QuestieDB package. Party members can choose different providers. Enable Polestar Codex for the Polestar dungeon catalog. Questie support is experimental and uses internal QuestieDB interfaces after Questie.API.isReady.
+1. Download the packaged ZIP from [CurseForge](https://www.curseforge.com/wow/addons/questfriendsforever) or [GitHub Releases](https://github.com/f8al/QuestFriendsForever/releases). On GitHub, choose the `QuestFriendsForever-…-forever.zip` release asset.
+2. Extract the `QuestFriendsForever` folder into `_forever_/Interface/AddOns`. The TOC and bundled MP3 should sit directly inside the addon folder. Restart WoW after installing.
+3. Each player needs QFF and either Polestar with QuestDB enabled or Questie with its matching QuestieDB package. Players can use different providers. Enable Polestar Codex for detailed dungeon and gear data.
+4. Form a party and type `/qff`. If someone is missing from the planner, try `/qff sync`.
 
-* /qff auto selects Polestar when available, then Questie. This is the default.
-* /qff questie or /qff polestar selects a provider for this character.
-* /qff sync requests new party snapshots.
-* /qff ring plays the bundled ring locally through the sound effects channel.
-* /qff alerts off or /qff alerts on controls shared objective messages in your local chat.
+Questie uses its own eligibility rules and may group dungeon quests by their pickup area. The two providers can produce different recommendations. [Questie setup](https://github.com/Questie/Questie)
 
-Questie uses its own eligibility rules and quest area IDs. Dungeon tags are grouped by the recorded area, which may be the pickup zone. Different databases may rank the same party differently. Questie setup reference: https://github.com/Questie/Questie
+## Commands
 
-Place the QuestFriendsForever folder directly under _forever_/Interface/AddOns. The toc and five runtime Lua files must be directly inside that folder. Restart WoW, form a normal party and type /qff. Use /qff sync to retry. Scroll inside the window for more results.
+| Command | Action |
+| --- | --- |
+| `/qff` | Open or close the planner |
+| `/qff help` | Show commands in local chat |
+| `/qff sync` | Request fresh party snapshots |
+| `/qff auto` | Select Polestar when available, then Questie (default) |
+| `/qff polestar` or `/qff questie` | Select a provider for this character |
+| `/qff alerts on` or `/qff alerts off` | Toggle local shared objective alerts (on by default) |
+| `/qff ring` | Play the bundled ring locally through the sound effects channel |
+| `/qff want <itemID>` | Toggle an item on your character’s wishlist |
 
-## How it works
+## Plan with your party
 
-The selected provider supplies quest metadata and eligibility. QFF uses the character quest log for progress. QFF does not ship a quest database. It exchanges delta encoded IDs for active, completed and estimated pickup states, plus objective counts over the ordinary PARTY addon channel automatically, even with the panel closed. Anyone in that party with a compatible listener can read these states. Disable QFF to stop sharing. The last synced companions are retained per character in QFFSaved for Solo.
+- **Dashboard** prioritizes shared quests and gives more weight to quests already in party members’ logs.
+- **Zones** groups shared quests by their recorded zone and suggests routes when location data is available.
+- **Chains** shows possible catch-up steps by player, including alternative paths and known branch conflicts.
+- **Dungeons** shows pickups, objective progress, turn-ins and prerequisites by player. Polestar Codex can also show quest givers, entrance zones and known access requirements.
+- **Party** shows objective counts in quest log order. When you and another player are on the same quest, an alert appears after everyone on that quest completes an objective. QFF needs matching counts and a previously observed incomplete state.
+- **Solo** shows quests your companions already finished. Check the names and timestamps when using saved results.
+- **Gear** compares wishlist and upgrade targets across the party.
 
-Dashboard ranks by shared quest count with a bonus for active quests. Zones use the provider's quest zone, which can differ from the objective location. Dungeons lists preparation checklists for runs with active quests or estimated pickups, including quests available to only part of the group. Check each player's pickups, objective progress, turn-ins and catch-up steps. With Polestar Codex data, entries can name quest givers, turn-in NPCs, entrance zones and access requirements. Confirm actual access with the party before entering. Chains shows ordered catch-up steps per player for quests someone in the party can already do. It follows multi-step prerequisites, accounts for completed steps, compares alternative paths and skips known branch conflicts. Eligibility and other gates still need to be checked in game. Solo lists quests others have already finished. Check the names and timestamps before relying on saved results. Party shows counts in objective order. Shared objective alerts are enabled by default. When you and at least one party member are on a quest, QFF posts an alert in your local chat after everyone on the quest finishes an objective. Alerts require matching objective counts and a previously observed incomplete state.
+QFF uses your chosen provider’s quest data and reads progress from your quest log. It shares quest IDs, states and objective counts over the PARTY addon channel, including while the planner is closed. Other compatible listeners in your party can read that data. Disable QFF to stop sharing. The last synced companions are saved per character for the Solo tab.
 
 Polestar pickup estimates omit grey quests, quests more than three levels above you, skill and holiday quests. Item drops, reputation, branches and other conditions can affect actual access. Missing data is unknown. Raids are unsupported.
 
@@ -30,7 +44,7 @@ Estimated quest XP per hour is per viewer. It divides known quest rewards by the
 
 ## Verification
 
-Run lua test.lua with Lua 5.1. The test uses simulated APIs. In Forever, compare two characters with one shared active quest and one different prerequisite. Check Party after a kill, turn in a quest and check Zones after the next scan. Leave the group and verify Solo. Use Sync after a lost message or reload.
+Run `lua5.1 test.lua` for the simulated regression suite. The ring command was also tested in WoW Forever with Polestar and Questie. In Forever, compare two characters with one shared active quest and one different prerequisite. Check Party after a kill, turn in a quest and check Zones after the next scan. Leave the group and verify Solo. Use Sync after a lost message or reload.
 
 ## Gear
 

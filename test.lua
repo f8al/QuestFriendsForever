@@ -273,3 +273,9 @@ SlashCmdList.QUESTFRIENDSFOREVER(" ring ")
 assert(playedPath=="Interface\\AddOns\\QuestFriendsForever\\QuestFriendsForever.mp3")
 assert(playedChannel=="SFX")
 print("PASS: /qff ring plays the bundled audio on the sound effects channel")
+
+local noticeCount=#notices
+SlashCmdList.QUESTFRIENDSFOREVER(" HELP ")
+assert(#notices==noticeCount+4)
+assert(notices[noticeCount+3]:find("/qff ring",1,true))
+print("PASS: /qff help lists the available commands")

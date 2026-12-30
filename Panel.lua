@@ -267,7 +267,17 @@ button("Sync",560,-454,90,Q.refresh)
 label(250,-462,"GameFontNormalSmall",305):SetText("Pickup = estimated    /    ? = unknown or locked")
 SLASH_QUESTFRIENDSFOREVER1="/qff"
 SlashCmdList.QUESTFRIENDSFOREVER=function(arg)
-    if arg:match("^%s*ring%s*$") then
+    arg=arg:match("^%s*(.-)%s*$"):lower()
+    if arg=="help" then
+        if DEFAULT_CHAT_FRAME then
+            DEFAULT_CHAT_FRAME:AddMessage("QFF: /qff opens the planner. /qff sync refreshes the party.")
+            DEFAULT_CHAT_FRAME:AddMessage("QFF: /qff auto, /qff polestar or /qff questie selects a provider.")
+            DEFAULT_CHAT_FRAME:AddMessage("QFF: /qff alerts on|off controls objective alerts. /qff ring plays the ring.")
+            DEFAULT_CHAT_FRAME:AddMessage("QFF: /qff want <itemID> toggles an item on your wishlist.")
+        end
+        return
+    end
+    if arg=="ring" then
         local played=PlaySoundFile and PlaySoundFile("Interface\\AddOns\\QuestFriendsForever\\QuestFriendsForever.mp3","SFX")
         if not played and DEFAULT_CHAT_FRAME then
             DEFAULT_CHAT_FRAME:AddMessage("QFF: Could not play the ring. Check your sound effects settings.")

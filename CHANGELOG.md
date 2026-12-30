@@ -1,3 +1,13 @@
+# Version 1.0.0
+
+First 1.0 stable release for WoW Forever.
+
+* Plan shared quests across Polestar and Questie parties, compare progress and find ordered catch-up steps.
+* Compare suggested quest routes, estimated walking time and known quest XP per hour.
+* Prepare dungeon runs with per-player quest checklists, then compare upgrades and wishlist drops in Gear.
+* Track shared objectives with local completion alerts.
+* Use `/qff help` for in-game command help and `/qff ring` to play the bundled ring. Ring playback was verified in WoW Forever with both Polestar and Questie.
+
 # Version 0.3.3a
 
 * Added `/qff ring` to play the bundled Quest Friends Forever ring locally through the sound effects channel.
